@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Помощник по сортировке отходов</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background:
+                radial-gradient(circle at 15% 15%, #155e75 0%, transparent 35%),
+                radial-gradient(circle at 85% 5%, #14532d 0%, transparent 30%),
+                radial-gradient(circle at 95% 95%, #1e3a8a 0%, transparent 30%),
+                #020617;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-100 px-4 py-10">
+    <main class="mx-auto max-w-3xl">
+        <section class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl shadow-2xl p-6 md:p-8">
+            <p class="text-emerald-300 text-sm uppercase tracking-widest">Экологичный AI-инструмент</p>
+            <h1 class="text-3xl md:text-4xl font-bold mt-2">AI Помощник по сортировке отходов</h1>
+            <p class="text-slate-300 mt-3">
+                Введите любой предмет и получите анализ от искусственного интеллекта:
+                категория отходов, возможность переработки, правильная утилизация и экологическая рекомендация.
+            </p>
+
+            <div class="mt-6 flex flex-col md:flex-row gap-3">
+                <input
+                    id="itemInput"
+                    type="text"
+                    placeholder="например: пластиковая бутылка, батарейка, стеклянная банка"
+                    class="flex-1 rounded-xl border border-slate-600 bg-slate-900/70 px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-400"
+                />
+                <button
+                    id="analyzeBtn"
+                    class="rounded-xl bg-emerald-500 hover:bg-emerald-400 transition-colors px-6 py-3 text-slate-950 font-semibold"
+                >
+                    Проанализировать
+                </button>
+            </div>
+            <p id="statusText" class="text-sm text-slate-400 mt-3">Готово к анализу.</p>
+        </section>
+
+        <section id="resultCard" class="hidden mt-6 bg-slate-900/70 border border-slate-700 rounded-2xl p-6 shadow-xl">
+            <div class="flex flex-wrap items-center gap-2 mb-5">
+                <h2 class="text-xl font-semibold">Результат анализа</h2>
+                <span id="sourceBadge" class="text-xs px-3 py-1 rounded-full bg-slate-700 text-slate-200"></span>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-4">
+                <article class="bg-slate-800 rounded-xl p-4">
+                    <p class="text-xs uppercase text-slate-400">Категория</p>
+                    <p id="categoryText" class="mt-2 text-lg font-medium"></p>
+                </article>
+                <article class="bg-slate-800 rounded-xl p-4">
+                    <p class="text-xs uppercase text-slate-400">Можно переработать?</p>
+                    <p id="recyclableText" class="mt-2 text-lg font-medium"></p>
+                </article>
+                <article class="bg-slate-800 rounded-xl p-4 md:col-span-2">
+                    <p class="text-xs uppercase text-slate-400">Как правильно утилизировать</p>
+                    <p id="disposalText" class="mt-2"></p>
+                </article>
+                <article class="bg-emerald-900/40 border border-emerald-700 rounded-xl p-4 md:col-span-2">
+                    <p class="text-xs uppercase text-emerald-300">Экологическая рекомендация</p>
+                    <p id="recommendationText" class="mt-2 text-emerald-100"></p>
+                </article>
+            </div>
+
+            <p id="debugText" class="hidden mt-4 text-xs text-amber-300"></p>
+        </section>
+    </main>
+
+    <script>
+        const API_URL = "/analyze";
+        const itemInput = document.getElementById("itemInput");
+        const analyzeBtn = document.getElementById("analyzeBtn");
+        const statusText = document.getElementById("statusText");
+        const resultCard = document.getElementById("resultCard");
+        const categoryText = document.getElementById("categoryText");
+        const recyclableText = document.getElementById("recyclableText");
+        const disposalText = document.getElementById("disposalText");
+        const recommendationText = document.getElementById("recommendationText");
+        const sourceBadge = document.getElementById("sourceBadge");
+        const debugText = document.getElementById("debugText");
+
+        function setStatus(message) {
+            statusText.textContent = message;
+        }
+
+        function renderResult(data) {
+            categoryText.textContent = data.category;
+            recyclableText.textContent = data.recyclable;
+            disposalText.textContent = data.disposal;
+            recommendationText.textContent = data.recommendation;
+            sourceBadge.textContent = data.source === "ai-model" ? "AI-модель" : "Резервная логика";
+
+            if (data.debug) {
+                debugText.textContent = "Диагностика: " + data.debug;
+                debugText.classList.remove("hidden");
+            } else {
+                debugText.classList.add("hidden");
+                debugText.textContent = "";
+            }
+
+            resultCard.classList.remove("hidden");
+        }
+
+        async function analyzeItem() {
+            const item = itemInput.value.trim();
+            if (!item) {
+                setStatus("Сначала введите предмет.");
+                return;
+            }
+
+            setStatus("AI анализирует...");
+            analyzeBtn.disabled = true;
+            analyzeBtn.classList.add("opacity-60", "cursor-not-allowed");
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ item })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Ошибка API");
+                }
+
+                const data = await response.json();
+                renderResult(data);
+                setStatus("Анализ завершен.");
+            } catch (error) {
+                setStatus("Не удалось подключиться к серверу. Проверьте, что backend запущен.");
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.classList.remove("opacity-60", "cursor-not-allowed");
+            }
+        }
+
+        analyzeBtn.addEventListener("click", analyzeItem);
+        itemInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                analyzeItem();
+            }
+        });
+    </script>
+</body>
+</html>
